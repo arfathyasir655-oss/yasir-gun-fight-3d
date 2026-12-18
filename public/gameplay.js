@@ -14,13 +14,17 @@
 // body/head = server damage, rate = ms between shots (client + server dono),
 // max = magazine, spread/kick/len = client viewmodel+feel, pellets = server.
 // ---------------------------------------------------------------------------
+// v3.1 balance (Musa feedback): headshot ab sach me khatarnak hai.
+// Rifle/AK/Sniper/Pistol headshot = 100+ (instant kill at full 100 HP),
+// rifle body 34 = 3 shots, AK body 40 = 3 shots, SMG 20 = 5 shots,
+// shotgun close range 8 pellets x 18 = 144 max (one-shot close).
 const WEAPONS_V3 = {
-  rifle:   { label:'RIFLE 🔫',   body:18, head:36,  rate:110,  max:30, spread:.016, kick:.012, len:.62, reloadMs:1300, pellets:1, pelletSpread:0 },
-  pistol:  { label:'PISTOL',     body:24, head:48,  rate:300,  max:12, spread:.020, kick:.020, len:.34, reloadMs:1100, pellets:1, pelletSpread:0 },
-  sniper:  { label:'SNIPER 🎯',  body:72, head:150, rate:1400, max:5,  spread:.004, kick:.070, len:.95, reloadMs:1900, pellets:1, pelletSpread:0 },
-  smg:     { label:'SMG ⚡',     body:12, head:20,  rate:75,   max:40, spread:.028, kick:.008, len:.48, reloadMs:1600, pellets:1, pelletSpread:0 },
-  shotgun: { label:'SHOTGUN 💥', body:9,  head:14,  rate:900,  max:6,  spread:.055, kick:.090, len:.78, reloadMs:2600, pellets:8, pelletSpread:.09 },
-  ak:      { label:'AK-47 🔥',   body:24, head:44,  rate:130,  max:30, spread:.022, kick:.020, len:.72, reloadMs:1800, pellets:1, pelletSpread:0 }
+  rifle:   { label:'RIFLE 🔫',   body:34, head:120, rate:110,  max:30, spread:.010, kick:.030, len:.82, reloadMs:1300, pellets:1, pelletSpread:0 },
+  pistol:  { label:'PISTOL',     body:34, head:100, rate:280,  max:12, spread:.014, kick:.038, len:.46, reloadMs:1100, pellets:1, pelletSpread:0 },
+  sniper:  { label:'SNIPER 🎯',  body:85, head:200, rate:1400, max:5,  spread:.002, kick:.110, len:1.18, reloadMs:1900, pellets:1, pelletSpread:0 },
+  smg:     { label:'SMG ⚡',     body:20, head:50,  rate:75,   max:40, spread:.020, kick:.018, len:.64, reloadMs:1600, pellets:1, pelletSpread:0 },
+  shotgun: { label:'SHOTGUN 💥', body:18, head:25,  rate:900,  max:6,  spread:.040, kick:.130, len:1.0, reloadMs:2600, pellets:8, pelletSpread:.055 },
+  ak:      { label:'AK-47 🔥',   body:40, head:120, rate:130,  max:30, spread:.016, kick:.045, len:.92, reloadMs:1800, pellets:1, pelletSpread:0 }
 };
 const WORDER_V3 = ['rifle','pistol','sniper','smg','shotgun','ak']; // keys 1-6
 
@@ -133,8 +137,8 @@ function createServerGameplay(deps){
   }
   // doShoot ke hit-sphere loop me: for(const [cy,r,isHead] of GP.hitSpheres(q))
   function hitSpheres(q){
-    if(q.crouch) return [[q.y+0.72,0.62,false],[q.y+1.18,0.34,true]];
-    return [[q.y+1.0,0.68,false],[q.y+1.68,0.36,true]];
+    if(q.crouch) return [[q.y+0.72,0.70,false],[q.y+1.18,0.42,true]];
+    return [[q.y+1.0,0.74,false],[q.y+1.68,0.44,true]]; // v3.1 bada hitbox
   }
   // doShoot me: const dmg = (head?w.head:w.body) * GP.damageMultiplier(p);
   function damageMultiplier(p){ return (p.buffUntil && now()<p.buffUntil) ? GP_CONST.BUFF_MULT : 1; }
@@ -161,7 +165,10 @@ function createServerGameplay(deps){
     if(p.inVeh || p.parachuting) return true;  // gaadi/chute me goli band
     if(p.healUntil){ p.healUntil = 0; send(p,{ t:'healCancelled', reason:'shoot' }); }
     const t = now();
-    if(t - (p.lastShot||0) < w.rate*0.8) return true;
+    // v3.1 BUG FIX: bots-server checkShoot pehle hi rate check karke
+    // p.lastShot=now set kar deta hai; yahan dobara wahi check lagane se
+    // HAR player shot cancel ho jata tha (goli lagti hi nahi thi!).
+    // Rate ka ek hi malik checkShoot hai, yahan dobara check nahi.
     p.lastShot = t;
     let d = [+m.dx||0, +m.dy||0, +m.dz||0];
     const len = Math.hypot(...d)||1; d = d.map(v=>v/len);

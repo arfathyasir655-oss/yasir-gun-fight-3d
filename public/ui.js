@@ -238,7 +238,7 @@ input.ygf-range::-moz-range-thumb{width:22px;height:22px;border-radius:50%;backg
 .ygf-cross i:nth-child(4){right:0;top:50%;width:10px;height:2px;transform:translateY(-50%)}
 .ygf-cross:after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;border-radius:50%;
   background:var(--ygf-yellow2);transform:translate(-50%,-50%);box-shadow:0 0 4px #000}
-#ygf-hitmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:21px;font-weight:900;
+#ygf-hitmark{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);font-size:38px;font-weight:900;
   color:var(--ygf-yellow2);text-shadow:0 0 7px #000;opacity:0;transition:opacity .15s;white-space:nowrap}
 #ygf-banner{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) scale(.9);text-align:center;
   font-size:clamp(24px,5vw,42px);font-weight:900;letter-spacing:2px;color:var(--ygf-yellow2);
@@ -901,12 +901,12 @@ export function updateHUD(state = {}) {
 }
 
 let hitmarkTimer = null;
-export function showHitmarker(headshot) {
+export function showHitmarker(headshot, dmg) {
   if (!els.hitmark) return;
-  els.hitmark.textContent = headshot ? '💥 HEADSHOT!' : '✕ Hit!';
+  els.hitmark.textContent = headshot ? ('💥 HEADSHOT! -' + (dmg||'')) : ('✕ -' + (dmg||'Hit'));
   els.hitmark.style.opacity = 1;
   clearTimeout(hitmarkTimer);
-  hitmarkTimer = setTimeout(() => { els.hitmark.style.opacity = 0; }, 450);
+  hitmarkTimer = setTimeout(() => { els.hitmark.style.opacity = 0; }, 750);
 }
 
 let bannerTimer = null;
@@ -1278,8 +1278,8 @@ export const sfx = {
       noise({ dur: 0.38, freq: 950, slideFreq: 200, vol, pan });
       tone({ freq: 80, slide: 36, dur: 0.3, vol: vol * 0.8, pan });
     } else {
-      noise({ dur: 0.2, freq: 1800, slideFreq: 420, vol, pan });
-      tone({ freq: 150, slide: 60, dur: 0.1, vol: vol * 0.45, pan });
+      noise({ dur: 0.28, freq: 1500, slideFreq: 300, vol, pan });
+      tone({ freq: 110, slide: 42, dur: 0.22, vol: vol * 0.9, pan });
     }
   },
   distantShot(vol = 0.12, pan = 0) {

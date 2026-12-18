@@ -113,24 +113,24 @@ const gun=new THREE.Group();camera.add(gun);
 let muzzle,muzzleLight,gunParts=[];
 function buildGun(){gunParts.forEach(p=>gun.remove(p));gunParts=[];
  const W=WEAPONS[weapon],dark=new THREE.MeshLambertMaterial({color:0x22262b}),grip=new THREE.MeshLambertMaterial({color:0x4a3520});
- const body=new THREE.Mesh(new THREE.BoxGeometry(.09,.14,W.len),dark);gun.add(body);gunParts.push(body);
- const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,W.len*.55,8),dark);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.13,.20,W.len),dark); // v3.1 badi gungun.add(body);gunParts.push(body);
+ const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,W.len*.55,10),dark);
  barrel.rotation.x=Math.PI/2;barrel.position.set(0,.035,-W.len*.72);gun.add(barrel);gunParts.push(barrel);
- const handle=new THREE.Mesh(new THREE.BoxGeometry(.08,.2,.09),grip);
+ const handle=new THREE.Mesh(new THREE.BoxGeometry(.11,.27,.12),grip);
  handle.position.set(0,-.15,W.len*.28);handle.rotation.x=.35;gun.add(handle);gunParts.push(handle);
- if(weapon!=='pistol'){const mag=new THREE.Mesh(new THREE.BoxGeometry(.07,.22,.1),dark);
+ if(weapon!=='pistol'){const mag=new THREE.Mesh(new THREE.BoxGeometry(.10,.30,.13),dark);
   mag.position.set(0,-.16,-W.len*.08);mag.rotation.x=.18;gun.add(mag);gunParts.push(mag);
-  const stock=new THREE.Mesh(new THREE.BoxGeometry(.08,.12,.2),grip);
+  const stock=new THREE.Mesh(new THREE.BoxGeometry(.11,.17,.28),grip);
   stock.position.set(0,-.02,W.len*.55);gun.add(stock);gunParts.push(stock);}
  if(weapon==='sniper'){const scope=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.3,10),dark);
   scope.rotation.x=Math.PI/2;scope.position.set(0,.13,-.05);gun.add(scope);gunParts.push(scope);}
  const sight=new THREE.Mesh(new THREE.BoxGeometry(.015,.06,.015),new THREE.MeshBasicMaterial({color:0xffd60a}));
  sight.position.set(0,.1,-W.len*.45);gun.add(sight);gunParts.push(sight);
- muzzle=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),new THREE.MeshBasicMaterial({color:0xffcc33,transparent:true,opacity:.95}));
+ muzzle=new THREE.Mesh(new THREE.SphereGeometry(.15,10,10),new THREE.MeshBasicMaterial({color:0xffcc33,transparent:true,opacity:.95}));
  muzzle.position.set(0,.035,-W.len*1.02);muzzle.visible=false;gun.add(muzzle);gunParts.push(muzzle);
  if(GP) gunParts.push(...GP.decorateGun(gun)); // SMG/shotgun/AK extras
  if(!muzzleLight){muzzleLight=new THREE.PointLight(0xffbb33,0,9);camera.add(muzzleLight);muzzleLight.position.set(.3,-.2,-1.2);}
- gun.position.set(.34,-.34,-.65);gun.rotation.y=.03;}
+ gun.scale.setScalar(1.35);gun.position.set(.36,-.36,-.68);gun.rotation.y=.03;} // v3.1 gun badi dikhe
 buildGun();
 let gunKick=0;
 
@@ -239,10 +239,10 @@ function tryShoot(now){if(!playing||!alive||reloading||!ws||ws.readyState!==1)re
  dir.x+=(Math.random()*2-1)*sp;dir.y+=(Math.random()*2-1)*sp;dir.z+=(Math.random()*2-1)*sp;dir.normalize();
  ws.send(JSON.stringify({t:'shoot',dx:dir.x,dy:dir.y,dz:dir.z,w:weapon}));
  tracer([px,py+1.6,pz],[dir.x,dir.y,dir.z]);
- sfx.shot(weapon,.55);pitch=Math.min(1.45,pitch+W.kick);gunKick=1;
- if(muzzle){muzzle.visible=true;muzzle.scale.setScalar(weapon==='sniper'?1.9:weapon==='shotgun'?1.5:1);
+ sfx.shot(weapon,.95); // v3.1 tez awaazpitch=Math.min(1.45,pitch+W.kick);gunKick=1;
+ if(muzzle){muzzle.visible=true;muzzle.scale.setScalar(weapon==='sniper'?2.6:weapon==='shotgun'?2.2:1.6);
   setTimeout(()=>{if(muzzle)muzzle.visible=false;},45);}
- if(muzzleLight){muzzleLight.intensity=weapon==='sniper'?5:2.6;setTimeout(()=>muzzleLight.intensity=0,50);}
+ if(muzzleLight){muzzleLight.intensity=weapon==='sniper'?8:4.5;setTimeout(()=>muzzleLight.intensity=0,50);}
  if(ammo[weapon]<=0)setTimeout(reload,250);}
 
 // ---------- gameplay client (vehicles/chute/grenade/heal/airdrop) ----------
@@ -382,7 +382,7 @@ function connect(){const url=location.protocol.startsWith('http')
     const pan=Math.max(-1,Math.min(1,Math.sin(ang+yaw)));
     if(d>45&&sfx.distantShot)sfx.distantShot(Math.max(.04,.22-d*.002),pan);
     else sfx.shot(m.w||'rifle',Math.max(.05,.4-d*.006),pan);}}
-  else if(m.t==='hit'){sfx.hit(m.head);showHitmarker(m.head);}
+  else if(m.t==='hit'){sfx.hit(m.head);showHitmarker(m.head,m.dmg);}
   else if(m.t==='hurt'){flashHurt();sfx.hurt();}
   else if(m.t==='hp'){if(m.id===myId)setHp(m.hp);
    const o=others.get(m.id);if(o)o.data.hp=m.hp;}
@@ -487,11 +487,11 @@ function animate(){requestAnimationFrame(animate);
   const targetFov=ads?(weapon==='sniper'?28:52):75;
   camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*11);camera.updateProjectionMatrix();
   $('scope').style.display=(ads&&weapon==='sniper'&&alive)?'block':'none';
-  gunKick=Math.max(0,gunKick-dt*9);
+  gunKick=Math.max(0,gunKick-dt*7);
   const gx=ads?0:.34,gy=ads?-.235:-.34;
   gun.position.x+=(gx-gun.position.x)*Math.min(1,dt*12);
   gun.position.y+=(gy-gun.position.y)*Math.min(1,dt*12);
-  gun.position.z=-.65+gunKick*.09;gun.rotation.x=gunKick*.14;
+  gun.position.z=-.68+gunKick*.16;gun.rotation.x=gunKick*.24; // v3.1 strong recoil
   for(const o of others.values()){const g=o.group,ox=g.position.x,oz=g.position.z;
    g.position.x+=(o.tx-g.position.x)*Math.min(1,dt*13);
    g.position.y+=(o.ty-g.position.y)*Math.min(1,dt*13);
