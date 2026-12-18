@@ -72,15 +72,15 @@ const DEFAULTS = {
 // Skill table. Fairness caps: even 'pro' reacts in >=260ms, keeps a spread
 // floor, and runs slower than a sprinting player (11 m/s).
 const SKILLS = {
-  rookie: { reaction:[650,950], spread:0.055, burst:[2,3], burstPause:[900,1400],
-            vision:38, track:2.2, headBias:0.08, coverUse:0.25, grenade:0,
-            lootHp:45, strafeFlip:[1400,2200], thinkMs:260, speed:4.4, range:[9,16] },
-  normal: { reaction:[420,650], spread:0.038, burst:[3,5], burstPause:[650,1000],
-            vision:46, track:3.5, headBias:0.15, coverUse:0.6, grenade:0.5,
-            lootHp:55, strafeFlip:[900,1500], thinkMs:210, speed:5.0, range:[12,22] },
-  pro:    { reaction:[260,420], spread:0.026, burst:[4,6], burstPause:[450,750],
-            vision:54, track:5.0, headBias:0.25, coverUse:0.9, grenade:1,
-            lootHp:65, strafeFlip:[600,1100], thinkMs:170, speed:5.6, range:[14,26] },
+  rookie: { reaction:[1200,1800], spread:0.14, burst:[1,2], burstPause:[1800,2600],
+            vision:34, track:0.9, headBias:0, coverUse:0.25, grenade:0,
+            lootHp:45, strafeFlip:[2600,3800], thinkMs:420, speed:3.0, range:[9,16] },
+  normal: { reaction:[950,1400], spread:0.105, burst:[2,3], burstPause:[1500,2200],
+            vision:42, track:1.4, headBias:0, coverUse:0.6, grenade:0.5,
+            lootHp:55, strafeFlip:[2000,3000], thinkMs:340, speed:3.6, range:[12,22] },
+  pro:    { reaction:[750,1100], spread:0.080, burst:[2,4], burstPause:[1200,1800],
+            vision:48, track:2.0, headBias:0, coverUse:0.9, grenade:1,
+            lootHp:65, strafeFlip:[1500,2400], thinkMs:280, speed:4.2, range:[14,26] },
 };
 const SKILL_MIX = ['rookie','normal','normal','pro','normal','rookie','normal'];
 // v3 integration: ONE weapon table (gameplay.js WEAPONS_V3, 6 weapons)
@@ -874,10 +874,10 @@ function createV3(ctx){
     if(ai.mag<=0){ if(ai.reserve>0) ai.reloadUntil=now+RELOAD_MS[w]; return; }
     if(ai.burstLeft<=0) ai.burstLeft=Math.round(rnd(sk.burst[0],sk.burst[1]));
     const crouchT=initPlayer(enemy).crouch;
-    const aimY=(enemy.y||0)+(crouchT?0.8:(Math.random()<sk.headBias?1.62:1.1));
+    const aimY=(enemy.y||0)+(crouchT?0.8:1.0); // v3.1 bot sar par aim hi nahi karta
     let d=[ai.aimX-bot.x, aimY-eyeY(bot), ai.aimZ-bot.z];
     const l=Math.hypot(...d)||1; d=d.map(v=>v/l);
-    let spread=sk.spread+ai.enemyDist*0.0011;         // farther = less accurate
+    let spread=sk.spread+ai.enemyDist*0.0026; // v3.1 door se bot aur miss kare         // farther = less accurate
     if(initPlayer(bot).crouch) spread*=0.7;            // crouch = steadier
     d=d.map(v=>v+(Math.random()*2-1)*spread);
     ctx.doShoot(bot,d,w);                              // v2 authoritative hitscan
@@ -902,6 +902,10 @@ function createV3(ctx){
       ai.enemyDist=dist2d(bot,enemyAlive);
     }
     let mx=0,mz=0,speed=sk.speed*0.85;
+    // v3.1: bot dheere mudta hai (max ~1.1 rad/s), instant snap nahi
+    const turnToward=(tx,tz)=>{ const want=Math.atan2(-(tx-bot.x),-(tz-bot.z));
+      let d=want-bot.yaw; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
+      const maxTurn=1.1*dt; bot.yaw+=Math.max(-maxTurn,Math.min(maxTurn,d)); };
     const toTarget=()=>{ const dx=ai.tx-bot.x,dz=ai.tz-bot.z,l=Math.hypot(dx,dz)||1;
       return [dx/l,dz/l,l]; };
     if(ai.state==='engage'&&enemyAlive){
@@ -913,11 +917,11 @@ function createV3(ctx){
       mx=dx*radial+(-dz)*ai.strafeDir*0.8; mz=dz*radial+dx*ai.strafeDir*0.8;
       speed=sk.speed;
       v.crouch=ai.enemyDist>30&&Math.random()<0.02?true:(ai.enemyDist<=30?false:v.crouch);
-      bot.yaw=Math.atan2(-(enemyAlive.x-bot.x),-(enemyAlive.z-bot.z));
+      turnToward(enemyAlive.x,enemyAlive.z);
     } else if(ai.state==='cover'){
       const [dx,dz,l]=toTarget();
       if(l>1.1){ mx=dx;mz=dz;speed=sk.speed*1.1;v.crouch=false;
-        bot.yaw=Math.atan2(-dx,-dz); }
+        turnToward(bot.x+dx,bot.z+dz); }
       else { // at cover: crouch-hide / stand-peek cycle
         if(now>ai.peekUntil){ ai.peeking=!ai.peeking;
           ai.peekUntil=now+(ai.peeking?rnd(700,1200):rnd(800,1600)); }
@@ -925,20 +929,20 @@ function createV3(ctx){
         if(ai.peeking){ mx=ai.strafeDir*0.5; mz=0; } // lean out sideways
         const fx=enemyAlive?enemyAlive.x:(ai.lastKnown?ai.lastKnown.x:ai.tx);
         const fz=enemyAlive?enemyAlive.z:(ai.lastKnown?ai.lastKnown.z:ai.tz);
-        bot.yaw=Math.atan2(-(fx-bot.x),-(fz-bot.z));
+        turnToward(fx,fz);
       }
     } else if(ai.state==='loot'){
       const pk=pickups[ai.lootId];
       if(!pk||!pk.active){ ai.state='patrol'; }
       else { ai.tx=pk.x; ai.tz=pk.z;
         const [dx,dz,l]=toTarget(); mx=dx;mz=dz;speed=sk.speed*1.15;v.crouch=false;
-        if(enemyAlive) bot.yaw=Math.atan2(-(enemyAlive.x-bot.x),-(enemyAlive.z-bot.z));
-        else bot.yaw=Math.atan2(-dx,-dz);
+        if(enemyAlive) turnToward(enemyAlive.x,enemyAlive.z);
+        else turnToward(bot.x+dx,bot.z+dz);
         if(l<2.2) takePickup(bot,pk);
       }
     } else { // patrol / rotate / investigate
       const [dx,dz,l]=toTarget();
-      if(l>2){ mx=dx;mz=dz; v.crouch=false; bot.yaw=Math.atan2(-dx,-dz); }
+      if(l>2){ mx=dx;mz=dz; v.crouch=false; turnToward(bot.x+dx,bot.z+dz); }
       if(ai.state==='rotate') speed=sk.speed*1.15;
     }
     // separation: don't stack on allies (matters a lot at 50-100 bots)

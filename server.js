@@ -666,7 +666,14 @@ function doShoot(p, d, weaponName){
     }
   }
   if(best && bestT<boxT){
-    const dmg = Math.round((head?w.head:w.body) * (GP?GP.damageMultiplier(p):1));
+    // v3.1 (Musa): human gun full power. Bot->human BAHUT kamzor:
+    // flat 4-7 damage per hit, headshot par bhi KOI bonus nahi vs player
+    // (rifle/pistol 6, AK/sniper 7, SMG 4, shotgun 2/pellet).
+    // Bot->bot 70% taaki unka match bhi chale. Human->anyone 100%.
+    const BOT_DMG = { rifle:6, pistol:6, sniper:7, smg:4, shotgun:2, ak:7 };
+    const dmg = (p.isBot && !best.isBot)
+      ? (BOT_DMG[weaponName] || 5)
+      : Math.max(1, Math.round((head?w.head:w.body) * (p.isBot?0.70:1) * (GP?GP.damageMultiplier(p):1)));
     best.hp-=dmg;
     if(BOTS) BOTS.onHurt(best,p);
     if(!p.isBot) sendFrame(p.sock, JSON.stringify({t:'hit',target:best.id,head,dmg}));
